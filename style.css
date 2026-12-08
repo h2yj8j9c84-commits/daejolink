@@ -1731,6 +1731,8 @@ body.portal-mode .site-footer .footer-legal { border: none; padding-top: 0; just
 }
 
 @media (max-width: 760px) {
+  .app-tabs { flex-wrap: wrap; overflow-x: visible; padding: 8px; gap: 6px; }
+  .tab-btn { flex: 1 1 auto; justify-content: center; }
   .pill { min-height: 40px; padding: 8px 13px; }
   .map-field select { min-height: 40px; font-size: 12.5px; }
 }
