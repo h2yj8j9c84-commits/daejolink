@@ -94,6 +94,9 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) =>
   String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const won = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
+/* 큰 금액은 숫자와 단위를 나눠 그립니다 (숫자는 크게, '원·건'은 작게 — 재무 대시보드 공통 표기) */
+const wonHTML = (n) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}<span class="unit">원</span>`;
+const countHTML = (n) => `${Number(n) || 0}<span class="unit">건</span>`;
 const num = (v) => {
   if (v == null) return 0;
   const cleaned = String(v).replace(/[,\s₩원]/g, "").replace(/^\((.+)\)$/, "-$1");
@@ -809,14 +812,14 @@ function renderKPIs() {
   const strip = $("kpi-strip");
   if (!strip) return;
   strip.classList.remove("hidden");
-  $("kpi-billed").textContent = won(state.totals.billed);
+  $("kpi-billed").innerHTML = wonHTML(state.totals.billed);
   $("kpi-lines").textContent = `명세서 ${state.totals.lines}라인 기준`;
-  $("kpi-diff").textContent = won(state.totals.diff);
+  $("kpi-diff").innerHTML = wonHTML(state.totals.diff);
   const defended = state.totals.diff < 0 ? -state.totals.diff : 0;
   $("kpi-diff-sub").textContent = defended ? `청구에서 걸러낸 금액 ${won(defended)}` : "청구와 발주가 일치합니다";
-  $("kpi-adjusted").textContent = won(state.totals.adjusted);
+  $("kpi-adjusted").innerHTML = wonHTML(state.totals.adjusted);
   $("kpi-vat").textContent = `VAT 포함 ${won(Math.round(state.totals.adjusted * 1.1))}`;
-  $("kpi-issues").textContent = `${state.totals.issues}건`;
+  $("kpi-issues").innerHTML = countHTML(state.totals.issues);
   $("kpi-issues-sub").textContent = `그중 확인 보류 ${state.totals.holds}건`;
 }
 
@@ -841,6 +844,15 @@ function renderTable() {
     return;
   }
 
+  // 단가 계산은 "15개 × 19,000원" + 총액 두 줄로 나눠 보여 줍니다 (금액 강조, 단가 보조)
+  const calcCell = (text) => {
+    const parts = String(text).split(" = ");
+    if (parts.length === 2) {
+      return `<span class="calc-unit">${esc(parts[0])}</span><span class="calc-total">${esc(parts[1])}</span>`;
+    }
+    return `<span class="calc-total">${esc(text)}</span>`;
+  };
+
   tbody.innerHTML = filtered
     .map((r) => {
       const action = r.aliasPending
@@ -851,8 +863,8 @@ function renderTable() {
         <td data-label="상태"><span class="tag ${r.tagClass}">${esc(r.tag)}</span></td>
         <td data-label="번호"><span class="ref">${esc(r.refNo)}</span></td>
         <td data-label="품목">${r.code ? `<span class="item-code">${esc(r.code)}</span>` : ""}<span class="item-name">${esc(r.name || r.item)}</span></td>
-        <td class="num" data-label="발주 기준">${esc(r.expectedText)}</td>
-        <td class="num" data-label="명세서 청구">${esc(r.billedText)}</td>
+        <td class="num" data-label="발주 기준">${calcCell(r.expectedText)}</td>
+        <td class="num" data-label="명세서 청구">${calcCell(r.billedText)}</td>
         <td class="num ${diffCls}" data-label="차액">${r.diff === 0 ? "—" : won(r.diff)}</td>
         <td data-label="메모"><span class="note">${esc(r.note)}</span>${action}</td>
       </tr>`;
@@ -893,10 +905,10 @@ function renderPortal() {
   const title = $("portal-title");
   if (title) title.textContent = `${state.month || "이번 달"} 월말 정산 확인서 — ${state.partner || "거래처"} 귀중`;
 
-  $("p-billed").textContent = won(state.totals.billed);
+  $("p-billed").innerHTML = wonHTML(state.totals.billed);
   $("p-lines").textContent = `명세서 ${state.totals.lines}라인 · 확인 필요 ${state.totals.issues}건`;
-  $("p-diff").textContent = won(state.totals.diff);
-  $("p-final").textContent = won(state.totals.adjusted);
+  $("p-diff").innerHTML = wonHTML(state.totals.diff);
+  $("p-final").innerHTML = wonHTML(state.totals.adjusted);
   $("p-vat").textContent = `VAT 포함 ${won(Math.round(state.totals.adjusted * 1.1))}`;
 
   const list = $("portal-issues-list");
@@ -1311,7 +1323,7 @@ function initRoi() {
     $("roi-fix-out").textContent = `${fix}건`;
     $("roi-cost-out").textContent = `${cost.toLocaleString("ko-KR")}원`;
 
-    $("roi-total").textContent = won(total);
+    $("roi-total").innerHTML = wonHTML(total);
     $("roi-save-time").textContent = won(timeSave);
     $("roi-save-fix").textContent = won(fixSave);
     $("roi-fee").textContent = won(fee);
@@ -1525,6 +1537,40 @@ async function initHash() {
   }
 }
 
+/* 현재 보고 있는 섹션을 상단 메뉴에 표시 (벤치마크: Linear·Stripe 계열) */
+function initNavState() {
+  const header = document.querySelector(".site-header");
+  const links = [...document.querySelectorAll('.site-nav a[href^="#"]')];
+  if (header) {
+    const onScroll = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+  }
+  if (!links.length || !("IntersectionObserver" in window)) return;
+  const map = new Map();
+  links.forEach((a) => {
+    const id = a.getAttribute("href").slice(1);
+    const sec = document.getElementById(id);
+    if (sec) map.set(sec, a);
+  });
+  if (!map.size) return;
+  const visible = new Map();
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => visible.set(e.target, e.isIntersecting ? e.intersectionRatio : 0));
+      let best = null;
+      let bestRatio = 0;
+      visible.forEach((ratio, sec) => {
+        if (ratio > bestRatio) { bestRatio = ratio; best = sec; }
+      });
+      links.forEach((a) => a.removeAttribute("aria-current"));
+      if (best && bestRatio > 0.12) map.get(best).setAttribute("aria-current", "true");
+    },
+    { rootMargin: "-96px 0px -45% 0px", threshold: [0, 0.12, 0.35, 0.6, 1] }
+  );
+  map.forEach((_, sec) => io.observe(sec));
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initTabs();
   initDropZones();
@@ -1533,5 +1579,6 @@ document.addEventListener("DOMContentLoaded", () => {
   validateFiles();
   updateStatusText();
   renderAudit();
+  initNavState();
   initHash();
 });
