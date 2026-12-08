@@ -956,7 +956,8 @@ img, svg { max-width: 100%; }
 .table-wrap { width: 100%; }
 table.result {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
 }
 table.result th, table.result td {
