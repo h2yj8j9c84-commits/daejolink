@@ -615,6 +615,8 @@ function runReconciliation() {
       adjustedAmt: 0,
       note: "",
       aliasPending: false,
+      qty: stmtQty,
+      price: stmtPrice,
       okey: key,
     };
 
@@ -686,6 +688,8 @@ function runReconciliation() {
         diff,
         adjustedAmt: expectedAmt,
         note: reasons.join(" / "),
+        qty: netQty,
+        price: poPrice,
       });
       return;
     }
@@ -707,6 +711,8 @@ function runReconciliation() {
         note: "품목코드와 금액은 일치하지만 품목명이 다릅니다. 같은 품목인지 담당자가 확인해야 합니다.",
         aliasPending: true,
         aliasPair: { code, poName, stmtName: name },
+        qty: netQty,
+        price: poPrice,
       });
       return;
     }
@@ -722,6 +728,8 @@ function runReconciliation() {
       diff: 0,
       adjustedAmt: expectedAmt,
       note: aliased && nameDiff ? "이전에 승인한 품목 별칭으로 처리했습니다." : "발주·명세서·반품이 모두 일치합니다.",
+      qty: netQty,
+      price: poPrice,
     });
   });
 
@@ -777,6 +785,9 @@ function runReconciliation() {
   renderTable();
   renderPortal();
   buildShareLink();
+  syncBuyerName();
+  renderTaxPanel();
+  renderReminder();
   const exp = $("btn-export-csv");
   if (exp) exp.disabled = false;
   const pa = $("btn-partner-approve");
@@ -889,6 +900,8 @@ function renderTable() {
       renderTable();
       renderPortal();
       buildShareLink();
+      renderTaxPanel();
+      renderReminder();
       const tabCount = $("tab-count-issue");
       if (tabCount) tabCount.textContent = state.totals.issues ? String(state.totals.issues) : "";
       addAudit(
@@ -1082,6 +1095,7 @@ async function buildShareLink() {
       openBtn.style.opacity = "0.45";
     }
   }
+  renderReminder();
 }
 
 function kakaoText() {
@@ -1185,6 +1199,11 @@ function enterPortalMode(payload, rawHash) {
   if (tableBtn) tableBtn.hidden = true;
   const auditBtn = $("tabbtn-audit");
   if (auditBtn) auditBtn.hidden = true;
+  /* 발행 담당자용 화면은 거래처 화면에 보이지 않게 둔다 */
+  const taxPanel = $("tax-panel");
+  if (taxPanel) taxPanel.hidden = true;
+  const remindPanel = $("remind-panel");
+  if (remindPanel) remindPanel.hidden = true;
 }
 
 function loadReceipt(id) {
@@ -1282,6 +1301,506 @@ function exportCSV() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   addAudit("CSV 내보내기", "확정 정산 요약 CSV를 내려받았습니다");
   toast("정산 요약 CSV를 내려받았습니다");
+}
+
+/* ================= 세금계산서 발행 준비 (홈택스·이카운트) ================= */
+const TAX_LS = "dl.taxinfo.v1";
+
+/* 홈택스 전자(세금)계산서 일괄발급 업로드 양식과 같은 59개 열, 같은 순서.
+   (국세청 일괄작성 양식 1행 머리글 기준. 실제 업로드는 홈택스에서 내려받은 공식 양식에 값만 붙여넣는다.) */
+const HT_COLUMNS = (() => {
+  const head = [
+    "전자(세금)계산서 종류 (01:일반, 02:영세율)", "작성일자",
+    "공급자 등록번호 (\"-\" 없이 입력)", "공급자 종사업장번호", "공급자 상호", "공급자 성명",
+    "공급자 사업장주소", "공급자 업태", "공급자 종목", "공급자 이메일",
+    "공급받는자 등록번호 (\"-\" 없이 입력)", "공급받는자 종사업장번호", "공급받는자 상호", "공급받는자 성명",
+    "공급받는자 사업장주소", "공급받는자 업태", "공급받는자 종목", "공급받는자 이메일1", "공급받는자 이메일2",
+    "공급가액", "세액", "비고",
+  ];
+  const items = [];
+  for (let i = 1; i <= 4; i++) {
+    items.push(`일자${i} (2자리, 작성년월 제외)`, `품목${i}`, `규격${i}`, `수량${i}`, `단가${i}`, `공급가액${i}`, `세액${i}`, `품목비고${i}`);
+  }
+  return [...head, ...items, "현금", "수표", "어음", "외상미수금", "영수(01), 청구(02)"];
+})();
+
+/* 이카운트 매출전표 웹자료올리기 서식 항목 (이카운트 안내 기준) */
+const ECOUNT_COLUMNS = ["일자", "부가세유형", "거래처코드", "공급가액", "부가세", "적요", "매출계정코드", "입금계좌"];
+
+const TAX_FIELDS = [
+  "tax-date", "tax-supplier-no", "tax-supplier-name", "tax-supplier-rep",
+  "tax-buyer-no", "tax-buyer-name", "tax-supplier-addr", "tax-supplier-biz",
+  "tax-supplier-item", "tax-supplier-email", "tax-buyer-addr", "tax-buyer-email",
+];
+
+const val = (id) => { const el = $(id); return el ? String(el.value || "").trim() : ""; };
+const onlyDigits = (v) => String(v == null ? "" : v).replace(/\D/g, "");
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
+const isoToYYYYMMDD = (iso) => {
+  const m = String(iso || "").match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[1]}${m[2]}${m[3]}` : "";
+};
+const koreanDate = (iso) => {
+  const m = String(iso || "").match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${Number(m[1])}년 ${Number(m[2])}월 ${Number(m[3])}일` : "";
+};
+const dayOfMonth = (iso) => { const m = String(iso || "").match(/-(\d{2})$/); return m ? m[1] : ""; };
+
+/* 사업자등록번호는 홈택스·이카운트 모두 숫자 10자리만 받는다 */
+function bizNoOf(id) {
+  const d = onlyDigits(val(id));
+  return d.length === 10 ? d : "";
+}
+
+function loadTaxInfo() {
+  try { return JSON.parse(localStorage.getItem(TAX_LS) || "{}") || {}; } catch (e) { return {}; }
+}
+function saveTaxInfo() {
+  try {
+    const o = {};
+    TAX_FIELDS.forEach((id) => { const el = $(id); if (el) o[id] = el.value; });
+    localStorage.setItem(TAX_LS, JSON.stringify(o));
+  } catch (e) { /* 저장이 막혀도 발행 파일은 만들 수 있게 둔다 */ }
+}
+
+function taxFigures() {
+  const supply = Math.round(Number(state.totals.adjusted) || 0);
+  const vat = Math.round(supply * 0.1);
+  return { supply, vat, total: supply + vat };
+}
+
+function confirmedLineCount() {
+  return state.results.filter((r) => Math.round(Number(r.adjustedAmt) || 0) > 0).length;
+}
+
+function issueDateISO() {
+  const v = val("tax-date");
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : todayISO();
+}
+
+function buyerNameValue() {
+  return val("tax-buyer-name") || state.partner || "";
+}
+
+/* 정산월의 다음 달 10일 — 월합계 세금계산서 발급 기한 */
+function monthDeadlineISO() {
+  const m = String(state.month || "").match(/(\d{4})\D+(\d{1,2})/);
+  let y;
+  let mo;
+  if (m) { y = Number(m[1]); mo = Number(m[2]); } else { const d = new Date(); y = d.getFullYear(); mo = d.getMonth() + 1; }
+  const next = new Date(y, mo, 10);
+  return `${next.getFullYear()}-${pad2(next.getMonth() + 1)}-${pad2(next.getDate())}`;
+}
+
+function taxItemName() {
+  return `${state.month || "이번 달"} 납품대금`;
+}
+
+function hometaxRowValues() {
+  const f = taxFigures();
+  const iso = issueDateISO();
+  const row = new Array(HT_COLUMNS.length).fill("");
+  row[0] = "01";
+  row[1] = isoToYYYYMMDD(iso);
+  row[2] = bizNoOf("tax-supplier-no");
+  row[3] = "";
+  row[4] = val("tax-supplier-name");
+  row[5] = val("tax-supplier-rep");
+  row[6] = val("tax-supplier-addr");
+  row[7] = val("tax-supplier-biz");
+  row[8] = val("tax-supplier-item");
+  row[9] = val("tax-supplier-email");
+  row[10] = bizNoOf("tax-buyer-no");
+  row[11] = "";
+  row[12] = buyerNameValue();
+  row[13] = "";
+  row[14] = val("tax-buyer-addr");
+  row[15] = "";
+  row[16] = "";
+  row[17] = val("tax-buyer-email");
+  row[18] = "";
+  row[19] = f.supply;
+  row[20] = f.vat;
+  row[21] = `${state.month || ""} 대조링크 정산 확정분`.trim();
+  row[22] = dayOfMonth(iso);
+  row[23] = taxItemName();
+  row[24] = "";
+  row[25] = 1;
+  row[26] = f.supply;
+  row[27] = f.supply;
+  row[28] = f.vat;
+  row[29] = confirmedLineCount() ? `품목 ${confirmedLineCount()}건` : "";
+  row[58] = "02";
+  return row;
+}
+
+function ecountRowValues() {
+  const f = taxFigures();
+  const iso = issueDateISO();
+  const memo = `${state.month || ""} 납품대금 (${state.partner || "거래처"}, 품목 ${confirmedLineCount()}건)`.trim();
+  return [iso, "11", bizNoOf("tax-buyer-no"), f.supply, f.vat, memo, "", ""];
+}
+
+/* 품목·수량·단가 상세 — 이카운트 매출전표 업로드에는 이 칸이 없어 참고 시트로만 담는다 */
+function itemDetailMatrix() {
+  const iso = issueDateISO();
+  const head = ["일자", "거래처명", "품목코드", "품목명", "수량", "단가", "공급가액", "부가세", "상태"];
+  const rows = state.results
+    .filter((r) => Math.round(Number(r.adjustedAmt) || 0) > 0)
+    .map((r) => {
+      const amt = Math.round(Number(r.adjustedAmt) || 0);
+      const qty = Number(r.qty) || 1;
+      const price = Number(r.price) || amt;
+      return [iso, buyerNameValue(), r.code || "", r.name || r.item || "", qty, price, amt, Math.round(amt * 0.1), r.tag || ""];
+    });
+  return [head, ...rows];
+}
+
+function csvFromMatrix(rows) {
+  const q = (v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+  return "\uFEFF" + rows.map((r) => r.map(q).join(",")).join("\r\n");
+}
+
+const safeFilePart = (s) => String(s || "").replace(/[\\/:*?"<>|\s]+/g, "") || "거래처";
+
+function downloadBlob(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadText(filename, text) {
+  downloadBlob(filename, new Blob([text], { type: "text/csv;charset=utf-8;" }));
+}
+
+function missingBizNos() {
+  const miss = [];
+  if (!bizNoOf("tax-supplier-no")) miss.push("공급자 등록번호");
+  if (!bizNoOf("tax-buyer-no")) miss.push("공급받는자 등록번호");
+  return miss;
+}
+
+function afterTaxDownload(label, filename) {
+  saveTaxInfo();
+  const f = taxFigures();
+  addAudit(label, `${state.partner} ${state.month} · 공급가액 ${won(f.supply)} · 세액 ${won(f.vat)} · ${filename}`);
+  const miss = missingBizNos();
+  if (miss.length) {
+    toast(`${miss.join("·")}가 비어 있는 채로 내려받았습니다. 양식에서 채워 주세요`);
+  } else {
+    toast(`${label} 파일을 내려받았습니다`);
+  }
+}
+
+function exportHomeTaxCsv() {
+  if (!state.results.length) { toast("먼저 3자 대조를 실행해 주세요"); return; }
+  const filename = `대조링크_홈택스일괄발급_${safeFilePart(state.partner)}_${isoToYYYYMMDD(issueDateISO())}.csv`;
+  downloadText(filename, csvFromMatrix([HT_COLUMNS, hometaxRowValues()]));
+  afterTaxDownload("홈택스 일괄발급 파일", filename);
+}
+
+function exportEcountCsv() {
+  if (!state.results.length) { toast("먼저 3자 대조를 실행해 주세요"); return; }
+  const filename = `대조링크_이카운트매출전표_${safeFilePart(state.partner)}_${isoToYYYYMMDD(issueDateISO())}.csv`;
+  downloadText(filename, csvFromMatrix([ECOUNT_COLUMNS, ecountRowValues()]));
+  afterTaxDownload("이카운트 매출전표 파일", filename);
+}
+
+function exportXlsx() {
+  if (!state.results.length) { toast("먼저 3자 대조를 실행해 주세요"); return; }
+  const filename = `대조링크_발행파일_${safeFilePart(state.partner)}_${isoToYYYYMMDD(issueDateISO())}.xlsx`;
+  const blob = buildXlsx([
+    { name: "홈택스일괄발급", rows: [HT_COLUMNS, hometaxRowValues()] },
+    { name: "이카운트매출전표", rows: [ECOUNT_COLUMNS, ecountRowValues()] },
+    { name: "이카운트품목상세", rows: itemDetailMatrix() },
+  ]);
+  downloadBlob(filename, blob);
+  afterTaxDownload("엑셀 발행 파일", filename);
+}
+
+/* ---------- 의존성 없는 최소 XLSX 생성 (ZIP 저장 방식) ---------- */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+const utf8Bytes = (s) => new TextEncoder().encode(s);
+
+function zipStore(files) {
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2)) & 0xffff;
+  const dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xffff;
+  files.forEach((f) => {
+    const nameBytes = utf8Bytes(f.name);
+    const crc = crc32(f.data);
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, f.data.length, true);
+    lv.setUint32(22, f.data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    chunks.push(local, f.data);
+
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, f.data.length, true);
+    cv.setUint32(24, f.data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cd.set(nameBytes, 46);
+    central.push(cd);
+    offset += local.length + f.data.length;
+  });
+  const centralSize = central.reduce((n, c) => n + c.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, end], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+}
+
+const xmlEsc = (s) =>
+  String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
+
+function colLetter(i) {
+  let s = "";
+  let n = i + 1;
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function sheetXml(rows) {
+  const body = rows
+    .map((row, r) => {
+      const cells = row
+        .map((v, c) => {
+          const ref = `${colLetter(c)}${r + 1}`;
+          if (typeof v === "number" && Number.isFinite(v)) return `<c r="${ref}"><v>${v}</v></c>`;
+          return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+        })
+        .join("");
+      return `<row r="${r + 1}">${cells}</row>`;
+    })
+    .join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`;
+}
+
+function buildXlsx(sheets) {
+  const files = [];
+  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets
+    .map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)
+    .join("")}</Types>`;
+  const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets
+    .map((s, i) => `<sheet name="${xmlEsc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+    .join("")}</sheets></workbook>`;
+  const workbookRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets
+    .map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`)
+    .join("")}</Relationships>`;
+  files.push({ name: "[Content_Types].xml", data: utf8Bytes(contentTypes) });
+  files.push({ name: "_rels/.rels", data: utf8Bytes(rootRels) });
+  files.push({ name: "xl/workbook.xml", data: utf8Bytes(workbook) });
+  files.push({ name: "xl/_rels/workbook.xml.rels", data: utf8Bytes(workbookRels) });
+  sheets.forEach((s, i) => files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: utf8Bytes(sheetXml(s.rows)) }));
+  return zipStore(files);
+}
+
+/* ---------- 미확정 거래처 리마인드 ---------- */
+function reminderStatusInfo() {
+  if (state.receiptStatus === "approved") return { kind: "approved", label: "확정 완료" };
+  if (state.receiptStatus === "disputed") return { kind: "disputed", label: "이의 접수" };
+  return { kind: "pending", label: "확정 전" };
+}
+
+function reminderText() {
+  const iso = val("remind-deadline") || monthDeadlineISO();
+  const f = taxFigures();
+  const partner = state.partner || "거래처";
+  const month = state.month || "이번 달";
+  const link = state.shareUrl || "(대조를 실행하면 확정 링크가 만들어집니다)";
+
+  if (state.receiptStatus === "approved") {
+    return [
+      `[대조링크] ${month} 정산 확인 완료 — ${partner}`,
+      "",
+      `${partner} 담당자님, ${month} 정산 확인해 주셔서 감사합니다.`,
+      `· 확정 공급가액: ${won(f.supply)} (VAT 별도)`,
+      `· 부가세 포함: ${won(f.total)}`,
+      "",
+      "확인하신 금액으로 세금계산서를 발행한 뒤 다시 안내드리겠습니다.",
+      link,
+    ].join("\n");
+  }
+
+  const overdue = Boolean(iso) && iso < todayISO();
+  const lines = [
+    `[대조링크] ${month} 정산 확인 부탁드립니다 — ${partner}`,
+    "",
+    `${partner} 담당자님, ${month} 납품 정산 확인서를 다시 보내드립니다.`,
+    "세금계산서 발행 전에 아래 금액만 확인해 주시면 됩니다.",
+    "",
+    `· 확정 공급가액: ${won(f.supply)} (VAT 별도)`,
+    `· 부가세 포함: ${won(f.total)}`,
+    `· 확인 마감일: ${koreanDate(iso)}${overdue ? " (마감일이 지났습니다)" : ""}`,
+    "",
+  ];
+  if (state.receiptStatus === "disputed") {
+    lines.push("남겨 주신 이의 사유는 확인하고 있습니다. 조정 결과는 따로 안내드리겠습니다.", "");
+  }
+  lines.push(
+    "아래 링크를 열고 [이달 정산 확정]을 눌러 주세요. 로그인은 필요하지 않습니다.",
+    link,
+    "",
+    overdue
+      ? "발행 일정이 밀리지 않도록 오늘 회신 부탁드립니다. 확인이 어려우시면 이 메시지에 회신 주세요."
+      : "마감일까지 회신 주시면 이번 달 세금계산서 발행 일정에 맞춰 진행하겠습니다. 확인이 어려우시면 이 메시지에 회신 주세요.",
+  );
+  return lines.join("\n");
+}
+
+function renderReminder() {
+  const ta = $("remind-text");
+  if (!ta) return;
+  const st = reminderStatusInfo();
+  const badge = $("remind-status");
+  if (badge) {
+    badge.className = `status-pill ${st.kind}`;
+    badge.textContent = st.label;
+  }
+  ta.value = state.results.length ? reminderText() : "대조를 실행하면 리마인드 문구가 여기에 만들어집니다.";
+  const hint = $("remind-deadline-hint");
+  if (hint) hint.textContent = koreanDate(val("remind-deadline") || monthDeadlineISO());
+}
+
+function renderTaxPanel() {
+  const ready = state.results.length > 0;
+  const f = taxFigures();
+  const badge = $("tax-badge");
+  if (badge) {
+    badge.className = `status-pill ${ready ? "approved" : "pending"}`;
+    badge.textContent = ready ? "발행 파일 만들기" : "대조 후 사용";
+  }
+  const supply = $("tax-supply");
+  if (supply) supply.innerHTML = wonHTML(f.supply);
+  const vat = $("tax-vat");
+  if (vat) vat.innerHTML = wonHTML(f.vat);
+  const total = $("tax-total");
+  if (total) total.innerHTML = wonHTML(f.total);
+  const sub = $("tax-supply-sub");
+  if (sub) sub.textContent = ready ? `확정 품목 ${confirmedLineCount()}건 기준` : "대조를 실행하면 계산됩니다";
+  const dateHint = $("tax-date-hint");
+  if (dateHint) dateHint.textContent = koreanDate(issueDateISO());
+
+  const msgs = [];
+  if (ready) {
+    const miss = missingBizNos();
+    if (miss.length) msgs.push(`${miss.join("·")}가 비어 있습니다. 이대로 내려받으면 빈칸으로 만들어지니, 홈택스 양식이나 이카운트에서 채워 주세요.`);
+    if (state.totals.holds > 0) msgs.push(`확인 보류 ${state.totals.holds}건의 금액도 확정 공급가액에 포함되어 있습니다. 발행 전에 확인해 주세요.`);
+  }
+  const warn = $("tax-warn");
+  if (warn) {
+    warn.hidden = msgs.length === 0;
+    warn.textContent = msgs.join(" ");
+  }
+  ["btn-tax-hometax-csv", "btn-tax-ecount-csv", "btn-tax-xlsx", "btn-export-hometax", "btn-export-ecount"].forEach((id) => {
+    const b = $(id);
+    if (b) b.disabled = !ready;
+  });
+
+  /* 마감일은 정산월이 바뀌면 다시 계산하고, 담당자가 고친 날짜는 그대로 둔다 */
+  const deadline = $("remind-deadline");
+  if (deadline && deadline.dataset.auto !== "0") {
+    deadline.dataset.auto = "1";
+    const want = monthDeadlineISO();
+    if (deadline.value !== want) deadline.value = want;
+  }
+}
+
+function syncBuyerName() {
+  const el = $("tax-buyer-name");
+  if (!el) return;
+  const prevAuto = el.dataset.autoPartner || "";
+  if (!el.value || el.value === prevAuto) {
+    el.value = state.partner || "";
+    el.dataset.autoPartner = state.partner || "";
+    saveTaxInfo();
+  }
+}
+
+function initTaxPanel() {
+  const saved = loadTaxInfo();
+  TAX_FIELDS.forEach((id) => {
+    const el = $(id);
+    if (el && saved[id]) el.value = saved[id];
+  });
+  const dateEl = $("tax-date");
+  if (dateEl && !dateEl.value) dateEl.value = todayISO();
+
+  TAX_FIELDS.forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener("change", () => { saveTaxInfo(); renderTaxPanel(); });
+  });
+
+  const deadline = $("remind-deadline");
+  if (deadline) {
+    if (!deadline.value) deadline.value = monthDeadlineISO();
+    deadline.dataset.auto = "1";
+    deadline.addEventListener("change", () => {
+      deadline.dataset.auto = "0";
+      renderReminder();
+    });
+  }
+
+  renderTaxPanel();
+  renderReminder();
 }
 
 /* ---------------- Tabs ---------------- */
@@ -1431,6 +1950,28 @@ function initActions() {
   const exp = $("btn-export-csv");
   if (exp) exp.addEventListener("click", exportCSV);
 
+  ["btn-tax-hometax-csv", "btn-export-hometax"].forEach((id) => {
+    const b = $(id);
+    if (b) b.addEventListener("click", exportHomeTaxCsv);
+  });
+  ["btn-tax-ecount-csv", "btn-export-ecount"].forEach((id) => {
+    const b = $(id);
+    if (b) b.addEventListener("click", exportEcountCsv);
+  });
+  const xlsxBtn = $("btn-tax-xlsx");
+  if (xlsxBtn) xlsxBtn.addEventListener("click", exportXlsx);
+
+  const copyRemind = $("btn-copy-remind");
+  if (copyRemind)
+    copyRemind.addEventListener("click", () => {
+      if (!state.results.length) {
+        toast("먼저 3자 대조를 실행해 주세요");
+        return;
+      }
+      copyText(reminderText(), "리마인드 문구를 복사했습니다");
+      addAudit("리마인드 문구 복사", `${state.partner} · ${state.month} ${reminderStatusInfo().label} 안내 문구`);
+    });
+
   const copyLink = $("btn-copy-link");
   if (copyLink)
     copyLink.addEventListener("click", () => {
@@ -1576,6 +2117,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initDropZones();
   initActions();
   initRoi();
+  initTaxPanel();
   validateFiles();
   updateStatusText();
   renderAudit();

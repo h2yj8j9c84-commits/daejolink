@@ -1994,3 +1994,160 @@ table.result thead th { position: static; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+/* ============ v3 확장: 세금계산서 발행 준비 · 미확정 리마인드 ============ */
+.head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.tax-panel { margin-top: 18px; }
+.tax-body { padding: 18px; display: grid; gap: 16px; }
+
+.tax-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.tax-box {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 14px;
+  background: #fbfcfe;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.tax-box span { font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.tax-box strong {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tax-box small { font-size: 11.5px; color: var(--muted); }
+.tax-box.highlight { background: var(--brand-soft); border-color: #cfd9ff; }
+.tax-box.highlight strong { color: var(--brand-dark); }
+
+.tax-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.tax-form label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.tax-form input,
+.remind-meta input {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  font-size: 13px;
+  background: #fff;
+  color: var(--ink);
+}
+.tax-form input:focus,
+.remind-meta input:focus,
+.remind-text:focus {
+  border-color: var(--brand);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(36, 71, 216, 0.13);
+}
+.tax-form input::placeholder { color: #97a2b3; }
+.field-hint { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+
+.tax-more {
+  border-top: 1px dashed var(--line);
+  padding-top: 12px;
+}
+.tax-more summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tax-more summary::-webkit-details-marker { display: none; }
+.tax-more summary::before { content: "+"; font-weight: 800; color: var(--brand); }
+.tax-more[open] summary::before { content: "−"; }
+.tax-more .tax-form { margin-top: 10px; }
+
+.tax-warn {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid #f2ddba;
+  background: var(--warn-soft);
+  color: #7a4706;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.tax-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tax-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+/* 미확정 거래처 리마인드 */
+.remind-panel { margin-top: 18px; }
+.remind-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+.remind-meta label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.remind-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.remind-text {
+  width: 100%;
+  min-height: 230px;
+  resize: vertical;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 12.5px;
+  line-height: 1.72;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 900px) {
+  .tax-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .tax-summary { grid-template-columns: minmax(0, 1fr); }
+  .tax-form { grid-template-columns: minmax(0, 1fr); }
+  .remind-meta { grid-template-columns: minmax(0, 1fr); }
+  .tax-box strong { font-size: 20px; }
+  .tax-actions .btn { flex: 1 1 100%; }
+}
+@media print {
+  .tax-panel, .remind-panel { display: none !important; }
+}
