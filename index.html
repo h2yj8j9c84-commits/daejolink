@@ -3,180 +3,916 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>대조링크 (DaejoLink) | B2B 발주서·거래명세서 3자 대조 및 월말 정산 확정 포털</title>
+  <title>대조링크 (DaejoLink) | 발주서·거래명세서·반품 3자 대조와 거래처 확정 링크</title>
+  <meta name="description" content="도매·유통·제조 납품사의 월말 정산 대조를 1분 안에. 엑셀(.xlsx)·CSV를 그대로 올려 단가·수량·중복·반품 차액을 가려내고, 거래처는 로그인 없이 링크에서 확정합니다. 파일은 브라우저 안에서만 처리됩니다." />
+  <meta name="theme-color" content="#0b1523" />
+  <meta property="og:title" content="대조링크 — 발주서·명세서·반품 3자 대조 및 거래처 확정 링크" />
+  <meta property="og:description" content="매월 10일 세금계산서 마감 전, 세 파일을 1분 안에 맞춥니다. 엑셀 그대로 업로드, 거래처는 로그인 없이 확정." />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <div class="brand">
-        <span class="brand-badge">대조링크</span>
-        <span class="brand-sub">DaejoLink · B2B 월말 정산 대조·확정 포털</span>
-      </div>
-      <nav class="nav-tabs" aria-label="화면 전환">
-        <button class="tab-btn active" data-tab="workspace">1. 3자 대조 작업실</button>
-        <button class="tab-btn" data-tab="portal">2. 거래처 확정 포털 (공유 화면)</button>
-        <button class="tab-btn" data-tab="audit">3. 처리·승인 기록</button>
+  <a class="skip-link" href="#demo">대조 데모로 바로 가기</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="logo" href="#top" aria-label="대조링크 홈">
+        <span class="logo-mark" aria-hidden="true">대</span>
+        <span class="logo-text">대조링크</span>
+        <span class="logo-en">DaejoLink</span>
+      </a>
+      <nav class="site-nav" aria-label="주요 메뉴">
+        <a href="#why">왜 대조링크</a>
+        <a href="#how">작동 방식</a>
+        <a href="#demo">직접 해보기</a>
+        <a href="#roi">비용 회수</a>
+        <a href="#pricing">요금</a>
+        <a href="#faq">질문</a>
       </nav>
+      <div class="header-actions">
+        <a href="#roi" class="btn btn-ghost btn-sm">비용 회수 계산</a>
+        <a href="#demo" class="btn btn-primary btn-sm" data-goto-demo>무료로 1회 대조</a>
+      </div>
     </div>
   </header>
 
-  <main class="container">
-    <section class="hero-banner">
-      <div>
-        <p class="eyebrow">도매·유통·제조 납품사 전용 · 매월 10일 세금계산서 마감 전 3자 대조</p>
-        <h1>발주서·거래명세서·반품 차액을 1분 만에 맞추고, 거래처 확정 링크로 마감하세요</h1>
-        <p class="hero-desc">
-          세금계산서 발행이나 세무 판단을 대신하지 않습니다. 업로드한 파일은 브라우저 안에서만 대조되며,
-          단가 차이·중복 청구·반품 미차감·품목명 불일치(보류)를 가려낸 뒤 거래처 확인 이력을 남깁니다.
-        </p>
-      </div>
-      <div class="hero-actions">
-        <button id="btn-load-sample" class="btn btn-primary">샘플 데이터 불러오기 (한빛식자재유통 12월)</button>
-        <button id="btn-run-reconcile" class="btn btn-secondary" disabled>3자 대조 실행</button>
-        <button id="btn-export-csv" class="btn btn-outline" disabled>확정 정산 요약 CSV</button>
-      </div>
-    </section>
+  <div class="portal-brandbar">
+    <div class="container">
+      <a class="logo" href="./">
+        <span class="logo-mark" aria-hidden="true">대</span>
+        <span class="logo-text">대조링크</span>
+        <span class="logo-en">DaejoLink</span>
+      </a>
+      <span class="pb-note">거래처 확인용 정산서입니다 · 로그인 없이 확인·확정할 수 있습니다</span>
+    </div>
+  </div>
 
-    <!-- Tab 1: Workspace -->
-    <section id="tab-workspace" class="tab-panel active">
-      <div class="upload-grid">
-        <div class="card">
-          <h3>① 발주서 / 출고장 (CSV)</h3>
-          <p class="hint">필수 열: 발주번호, 품목코드, 품목명, 수량, 계약단가</p>
-          <input type="file" id="file-po" accept=".csv" />
-          <div id="status-po" class="file-status">대기 중</div>
-        </div>
-        <div class="card">
-          <h3>② 거래명세서 (CSV)</h3>
-          <p class="hint">필수 열: 명세서번호, 발주번호, 품목코드, 품목명, 수량, 청구단가</p>
-          <input type="file" id="file-stmt" accept=".csv" />
-          <div id="status-stmt" class="file-status">대기 중</div>
-        </div>
-        <div class="card">
-          <h3>③ 반품 / 결품 내역 (CSV · 선택)</h3>
-          <p class="hint">필수 열: 반품번호, 발주번호, 품목코드, 반품수량, 반품단가, 반영여부</p>
-          <input type="file" id="file-ret" accept=".csv" />
-          <div id="status-ret" class="file-status">선택 사항</div>
-        </div>
-      </div>
+  <main id="top">
+    <div id="landing">
 
-      <div id="kpi-strip" class="kpi-strip hidden">
-        <div class="kpi-card">
-          <span class="kpi-label">명세서 청구 총액 (VAT별도)</span>
-          <strong id="kpi-billed" class="kpi-value">0원</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">대조 후 조정 차액</span>
-          <strong id="kpi-diff" class="kpi-value danger">0원</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">확정 대상 공급가액</span>
-          <strong id="kpi-adjusted" class="kpi-value accent">0원</strong>
-        </div>
-        <div class="kpi-card">
-          <span class="kpi-label">확정 대기 / 오류 건수</span>
-          <strong id="kpi-issues" class="kpi-value">0건</strong>
-        </div>
-      </div>
-
-      <div class="card table-card">
-        <div class="table-header">
+      <!-- ================= HERO ================= -->
+      <section class="hero">
+        <div class="container hero-grid">
           <div>
-            <h2>3자 대조 결과표</h2>
-            <p class="hint">품목명 별칭·불일치는 AI가 임의로 확정하지 않고 '확인 보류'로 분리합니다.</p>
+            <span class="eyebrow"><span class="dot" aria-hidden="true"></span>도매·유통·제조 납품사 전용 · 매월 10일 마감 전</span>
+            <h1>발주서·명세서·반품,<br /><span class="hl">1분</span>이면 세 장이 맞습니다</h1>
+            <p class="hero-sub">
+              엑셀 파일을 <strong>그대로</strong> 올리면 단가 차이 · 중복 청구 · 반품 미차감 · 품목명 불일치를
+              가려냅니다. 거래처는 로그인 없이 링크에서 차액을 확인하고 <strong>확정</strong> 버튼을 누릅니다.
+              업로드한 파일은 <strong>브라우저 밖으로 나가지 않습니다.</strong>
+            </p>
+            <div class="hero-cta">
+              <a href="#demo" class="btn btn-primary" data-demo-sample="food">샘플로 바로 대조해 보기</a>
+              <a href="#pricing" class="btn btn-ghost">요금 보기</a>
+            </div>
+            <div class="hero-trust">
+              <span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                서버 전송 0건 · 브라우저에서만 대조
+              </span>
+              <span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                회원가입·설치 없이 체험
+              </span>
+              <span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                .xlsx · .csv 그대로
+              </span>
+            </div>
           </div>
-          <div id="filter-pills" class="filter-pills">
-            <button class="pill active" data-filter="ALL">전체</button>
-            <button class="pill" data-filter="ISSUE">차액·오류만</button>
-            <button class="pill" data-filter="HOLD">확인 보류</button>
-            <button class="pill" data-filter="MATCH">정상 일치</button>
+
+          <div class="hero-visual">
+            <div class="mock" role="img" aria-label="대조 결과 예시 화면: 청구 655만 4천원, 조정 차액 -61만 6천원, 확인 필요 6건">
+              <div class="mock-bar" aria-hidden="true">
+                <i></i><i></i><i></i>
+                <span>한빛식자재유통_12월_거래명세서.xlsx</span>
+              </div>
+              <div class="mock-body">
+                <div class="mock-head">
+                  <p class="mock-title">3자 대조 결과 · 2026년 12월</p>
+                  <em>대조 완료 1.2초</em>
+                </div>
+                <div class="mock-kpis">
+                  <div class="mock-kpi">
+                    <small>명세서 청구</small>
+                    <b>6,554,000</b>
+                  </div>
+                  <div class="mock-kpi is-danger">
+                    <small>조정 차액</small>
+                    <b>-616,000</b>
+                  </div>
+                  <div class="mock-kpi is-ok">
+                    <small>확정 공급가</small>
+                    <b>5,938,000</b>
+                  </div>
+                </div>
+                <div class="mock-rows">
+                  <div class="mock-row">
+                    <span class="chip-err">중복 청구</span>
+                    <span>탕용기 500개입 · ST-2612-106</span>
+                    <b>−420,000</b>
+                  </div>
+                  <div class="mock-row">
+                    <span class="chip-err">반품 미차감</span>
+                    <span>냉동 닭정육 10kg · RT-2612-01</span>
+                    <b>−68,000</b>
+                  </div>
+                  <div class="mock-row">
+                    <span class="chip-err">단가 불일치</span>
+                    <span>양조간장 10L · 계약 19,000원</span>
+                    <b>−30,000</b>
+                  </div>
+                  <div class="mock-row">
+                    <span class="chip-hold">확인 보류</span>
+                    <span>식용유 18L(말통) ↔ 대두유 18L</span>
+                    <b style="color:#a15c07">별칭 승인</b>
+                  </div>
+                </div>
+                <div class="mock-note">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+                  AI는 후보만 제안하고, 확정은 담당자가 누릅니다
+                </div>
+              </div>
+            </div>
+            <div class="float-card">
+              <span class="fc-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              </span>
+              <div>
+                <b>거래처 확정 완료</b>
+                <small>확인코드 DL-7K2M-4QXF · 12/09 10:24</small>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="table-wrap">
-          <table id="result-table">
-            <thead>
-              <tr>
-                <th>상태</th>
-                <th>발주/명세서 번호</th>
-                <th>품목코드 · 품목명</th>
-                <th class="num">발주(실입고)</th>
-                <th class="num">명세서 청구</th>
-                <th class="num">차액(조정)</th>
-                <th>검증 메모 / 조치</th>
-              </tr>
-            </thead>
-            <tbody id="result-tbody">
-              <tr>
-                <td colspan="7" class="empty-cell">샘플 데이터를 불러오거나 CSV 3종을 업로드한 뒤 [3자 대조 실행]을 눌러 주세요.</td>
-              </tr>
-            </tbody>
-          </table>
+      </section>
+
+      <!-- ================= CAPABILITY STRIP ================= -->
+      <div class="cap-strip">
+        <div class="container cap-inner">
+          <span class="cap-label">현장 양식 그대로</span>
+          <span class="cap-item">이카운트·더존 내보내기</span>
+          <span class="cap-item">자체 제작한 엑셀 양식</span>
+          <span class="cap-item">열 이름이 달라도 매핑</span>
+          <span class="cap-item">카톡·메일 링크 공유</span>
+          <span class="cap-item">인쇄·PDF 확인서</span>
         </div>
       </div>
-    </section>
 
-    <!-- Tab 2: Client Confirmation Portal -->
-    <section id="tab-portal" class="tab-panel">
-      <div class="card portal-card">
-        <div class="portal-header">
-          <div>
-            <span class="badge-partner">거래처 확인용 공유 화면 미리보기</span>
-            <h2 id="portal-title">2026년 12월 월말 정산 확인서 — 한빛식자재유통 귀중</h2>
-            <p class="hint">거래처 담당자는 로그인 없이 차액·반품 조정 내역을 확인하고 확정 또는 이의 코멘트를 남길 수 있습니다.</p>
+      <!-- ================= PAIN ================= -->
+      <section class="section" id="why">
+        <div class="container">
+          <div class="section-head">
+            <span class="kicker">매달 반복되는 마감</span>
+            <h2>VLOOKUP으로 맞추던 세 장, 매달 같은 곳에서 어긋납니다</h2>
+            <p>
+              거래처 30곳, 품목 600개, 월 2,000라인. 손으로 맞추면 숫자는 맞아도
+              <strong>왜 틀렸는지</strong>가 남지 않습니다. 다음 달에 같은 자리에서 또 틀립니다.
+            </p>
           </div>
-          <div id="portal-status-badge" class="status-pill pending">확인 대기</div>
-        </div>
 
-        <div class="portal-summary-grid">
-          <div class="summary-box">
-            <span>명세서 합계 (VAT 별도)</span>
-            <strong id="p-billed">0원</strong>
-          </div>
-          <div class="summary-box">
-            <span>중복·단가·반품 조정 합계</span>
-            <strong id="p-diff" class="danger">0원</strong>
-          </div>
-          <div class="summary-box highlight">
-            <span>조정 후 공급가액 / VAT 포함</span>
-            <strong id="p-final">0원</strong>
-          </div>
-        </div>
-
-        <div id="portal-issues-list" class="portal-issues">
-          <p class="empty-cell">먼저 1번 탭에서 3자 대조를 실행해 주세요.</p>
-        </div>
-
-        <div class="portal-action-bar">
-          <div class="dispute-box">
-            <input type="text" id="partner-name" placeholder="확인자 성명 / 직책 (예: 한빛식자재 경리팀 김OO)" />
-            <input type="text" id="dispute-comment" placeholder="이의 항목이 있으면 사유를 적어 주세요 (선택)" />
-          </div>
-          <div class="portal-buttons">
-            <button id="btn-partner-dispute" class="btn btn-danger-outline" disabled>차액 이의 제기 저장</button>
-            <button id="btn-partner-approve" class="btn btn-primary" disabled>이달 정산 확정 (승인 기록)</button>
+          <div class="pain-grid">
+            <div class="pain-card">
+              <span class="pc-num">01</span>
+              <h3>단가 인상이 명세서에만 반영</h3>
+              <p>계약단가는 19,000원인데 명세서는 21,000원. 품목이 600개면 눈으로는 못 잡습니다.</p>
+              <p class="pain-quote">한 줄 차이가 600개 품목에 흩어지면, 분기 말에 30만 원 단위로 남습니다.</p>
+            </div>
+            <div class="pain-card">
+              <span class="pc-num">02</span>
+              <h3>반품·결품이 청구에 남음</h3>
+              <p>박스 파손으로 회수한 1박스, 결품 2포. 반품 내역서는 따로 있고 명세서엔 그대로 청구됩니다.</p>
+              <p class="pain-quote">반품표는 카톡으로 오고, 명세서는 엑셀로 옵니다. 두 장을 맞추는 일이 남습니다.</p>
+            </div>
+            <div class="pain-card">
+              <span class="pc-num">03</span>
+              <h3>같은 발주가 두 번 청구</h3>
+              <p>수정 발행 과정에서 생긴 중복 전표. 금액이 커서 나중에 발견하면 정정이 더 번거롭습니다.</p>
+              <p class="pain-quote">수정 발행 한 건에 거래처 재확인과 재발행이 따라붙습니다.</p>
+            </div>
+            <div class="pain-card">
+              <span class="pc-num">04</span>
+              <h3>품목명이 회사마다 다름</h3>
+              <p>대두유 18L, 식용유 18L(말통), 대두유18L/BOX. 같은 물건인데 이름이 셋입니다.</p>
+              <p class="pain-quote">판단은 필요하지만, 그 판단을 매달 처음부터 다시 할 이유는 없습니다.</p>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Tab 3: Audit & Error Log -->
-    <section id="tab-audit" class="tab-panel">
-      <div class="card">
-        <h2>오류·미처리·별칭 확인·고객 승인 기록 (Audit Log)</h2>
-        <p class="hint">모든 예외 처리, 별칭 승인, 거래처 확정 시각 및 검증 체크섬이 시간순으로 기록됩니다.</p>
-        <ul id="audit-log-list" class="audit-list">
-          <li class="audit-empty">아직 실행된 대조 기록이 없습니다.</li>
-        </ul>
-      </div>
-    </section>
+      <!-- ================= COMPARE ================= -->
+      <section class="section tint" id="compare">
+        <div class="container">
+          <div class="section-head">
+            <span class="kicker">왜 대조링크인가</span>
+            <h2>엑셀 VLOOKUP도, 챗GPT도 이 일에는 반쯤만 맞습니다</h2>
+            <p>
+              VLOOKUP은 <strong>규칙을 매달 다시 짜야</strong> 하고, 챗GPT는 <strong>틀린 숫자를 자신 있게</strong> 말합니다.
+              대조링크는 산술은 규칙으로, 판단은 사람이 하도록 나눴습니다.
+            </p>
+          </div>
+
+          <div class="compare-wrap">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th scope="col">비교 항목</th>
+                  <th scope="col">엑셀 VLOOKUP</th>
+                  <th scope="col">챗GPT에 파일 업로드</th>
+                  <th scope="col" class="ours">대조링크<small>월말 정산 전용</small></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">열 이름이 달라도</th>
+                  <td><span class="mark mark-no" aria-hidden="true">✕</span>수식·열 순서를 직접 고쳐야</td>
+                  <td><span class="mark mark-mid" aria-hidden="true">△</span>매번 프롬프트로 설명</td>
+                  <td class="ours"><span class="mark mark-yes" aria-hidden="true">✓</span>열 매핑을 한 번 저장, 다음 달 그대로</td>
+                </tr>
+                <tr>
+                  <th scope="row">.xlsx 파일 그대로</th>
+                  <td><span class="mark mark-yes" aria-hidden="true">✓</span>가능</td>
+                  <td><span class="mark mark-yes" aria-hidden="true">✓</span>가능</td>
+                  <td class="ours"><span class="mark mark-yes" aria-hidden="true">✓</span>브라우저에서 직접 열기, 변환 불필요</td>
+                </tr>
+                <tr>
+                  <th scope="row">반품·결품 차감</th>
+                  <td><span class="mark mark-no" aria-hidden="true">✕</span>세 번째 표는 손으로</td>
+                  <td><span class="mark mark-mid" aria-hidden="true">△</span>표를 빠뜨리면 조용히 틀림</td>
+                  <td class="ours"><span class="mark mark-yes" aria-hidden="true">✓</span>반품표를 함께 올리면 수량에서 자동 차감</td>
+                </tr>
+                <tr>
+                  <th scope="row">품목명이 다를 때</th>
+                  <td><span class="mark mark-no" aria-hidden="true">✕</span>사람이 찾아서 고쳐야</td>
+                  <td><span class="mark mark-mid" aria-hidden="true">△</span>같은 품목이라 단정하고 넘어갈 수 있음</td>
+                  <td class="ours"><span class="mark mark-yes" aria-hidden="true">✓</span>확인 보류로 분리 → 담당자가 1클릭 승인</td>
+                </tr>
+                <tr>
+                  <th scope="row">틀린 숫자가 나올 수 있나</th>
+                  <td><span class="mark mark-yes" aria-hidden="true">✓</span>수식이 맞으면 정확</td>
+                  <td><span class="mark mark-no" aria-hidden="true">✕</span>그럴듯한 오답 가능</td>
+                  <td class="ours"><span class="mark mark-yes" aria-hidden="true">✓</span>산술은 결정론적 계산, AI는 후보 제안만</td>
+                </tr>
+                <tr>
+                  <th scope="row">거래처 확인 이력</th>
+                  <td><span class="mark mark-no" aria-hidden="true">✕</span>카톡·전화로 구두 확인</td>
+                  <td><span class="mark mark-no" aria-hidden="true">✕</span>없음</td>
+                  <td class="ours"><span class="mark mark-yes" aria-hidden="true">✓</span>링크·확인코드·확정 시각이 기록으로 남음</td>
+                </tr>
+                <tr>
+                  <th scope="row">데이터가 밖으로 나가나</th>
+                  <td><span class="mark mark-yes" aria-hidden="true">✓</span>내 PC 안</td>
+                  <td><span class="mark mark-no" aria-hidden="true">✕</span>외부 서버로 전송</td>
+                  <td class="ours"><span class="mark mark-yes" aria-hidden="true">✓</span>대조는 브라우저 메모리에서만, 전송 0건</td>
+                </tr>
+                <tr>
+                  <th scope="row">매달 드는 준비 시간</th>
+                  <td><span class="mark mark-mid" aria-hidden="true">△</span>양식이 바뀌면 수식 재작업</td>
+                  <td><span class="mark mark-no" aria-hidden="true">✕</span>파일마다 프롬프트 재작성</td>
+                  <td class="ours"><span class="mark mark-yes" aria-hidden="true">✓</span>샘플 클릭 → 파일 선택 → 대조 실행</td>
+                </tr>
+                <tr>
+                  <th scope="row">비용</th>
+                  <td>무료 (시간이 비용)</td>
+                  <td>월 2만 원대 구독</td>
+                  <td class="ours">4주 파일럿 49,000원 → 월 79,000원</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= STEPS ================= -->
+      <section class="section" id="how">
+        <div class="container">
+          <div class="section-head">
+            <span class="kicker">작동 방식</span>
+            <h2>세 단계, 그 사이에 사람이 개입할 곳은 한 곳뿐입니다</h2>
+            <p>파일을 올리고, 대조하고, 거래처에 링크를 보냅니다. 판단이 필요한 품목명만 담당자가 확인합니다.</p>
+          </div>
+          <div class="steps">
+            <div class="step">
+              <span class="step-num">STEP 01</span>
+              <h3>세 파일을 올립니다</h3>
+              <p>발주서·거래명세서·반품 내역을 끌어다 놓기만 하면 됩니다. 엑셀(.xlsx)과 CSV 모두 지원합니다.</p>
+              <ul class="step-list">
+                <li>열 이름이 달라도 자동 인식</li>
+                <li>못 찾은 열은 직접 지정·저장</li>
+                <li>파일은 서버로 전송되지 않음</li>
+              </ul>
+            </div>
+            <div class="step">
+              <span class="step-num">STEP 02</span>
+              <h3>3자 대조가 끝납니다</h3>
+              <p>단가·수량·중복 청구·반품 미차감을 결정론적 산술로 비교합니다. 품목명만 다르면 보류로 분리합니다.</p>
+              <ul class="step-list">
+                <li>차액과 사유를 한 줄씩 표시</li>
+                <li>별칭 1클릭 승인 → 다음 달 자동</li>
+                <li>부가세 포함 금액까지 함께 계산</li>
+              </ul>
+            </div>
+            <div class="step">
+              <span class="step-num">STEP 03</span>
+              <h3>거래처가 링크에서 확정</h3>
+              <p>거래처 담당자는 설치·로그인 없이 링크만 열어 차액을 확인하고 확정 또는 이의를 남깁니다.</p>
+              <ul class="step-list">
+                <li>확인코드가 발급되어 기록으로 남음</li>
+                <li>카톡·메일용 요약 문구 복사</li>
+                <li>확인서 인쇄·PDF 저장</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+      <!-- ================= DEMO ================= -->
+      <section class="demo-section" id="demo" tabindex="-1">
+        <div class="container">
+          <div class="demo-head">
+            <div>
+              <span class="kicker">직접 해보기</span>
+              <h2>샘플로 30초 안에 확인하세요</h2>
+              <p>
+                실제 시제품이 그대로 동작합니다. 아래 버튼을 누르면 샘플 3종이 로드되고 대조 결과까지 계산됩니다.
+                내 파일로 해보려면 <code style="font-family:var(--mono);font-size:12.5px;background:#fff;border:1px solid var(--line);padding:1px 5px;border-radius:4px">파일 선택</code>을 눌러 .xlsx나 .csv를 올리세요.
+              </p>
+            </div>
+            <span class="demo-badge"><span class="pulse" aria-hidden="true"></span>서버 전송 0건 · 브라우저 실행</span>
+          </div>
+
+          <div class="app-shell">
+            <div class="app-tabs" role="tablist" aria-label="작업 화면 전환">
+              <button class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-workspace" data-tab="workspace" id="tabbtn-workspace">
+                <span class="tab-idx" aria-hidden="true">1</span> 3자 대조 작업실
+                <span class="tab-count" id="tab-count-issue" aria-live="polite"></span>
+              </button>
+              <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-portal" data-tab="portal" id="tabbtn-portal">
+                <span class="tab-idx" aria-hidden="true">2</span> 거래처 확정 포털
+              </button>
+              <button class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-audit" data-tab="audit" id="tabbtn-audit">
+                <span class="tab-idx" aria-hidden="true">3</span> 처리·확인 기록
+              </button>
+            </div>
+
+            <!-- Tab 1 -->
+            <section id="tab-workspace" class="tab-panel active" role="tabpanel" aria-labelledby="tabbtn-workspace">
+              <div class="upload-grid">
+                <div class="drop" id="drop-po">
+                  <div class="drop-top">
+                    <h3>① 발주서 / 출고장 <span class="req">필수</span></h3>
+                  </div>
+                  <p class="hint">발주번호 · 품목코드 · 품목명 · 수량 · 계약단가</p>
+                  <div class="file-row">
+                    <label class="file-pick">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                      파일 선택
+                      <input type="file" id="file-po" accept=".csv,.xlsx,.tsv,.txt" aria-label="발주서 파일 선택" />
+                    </label>
+                    <button type="button" class="map-toggle" data-map-toggle="po" hidden>열 매핑</button>
+                  </div>
+                  <div id="status-po" class="file-status" aria-live="polite"><span class="fs-dot" aria-hidden="true" style="opacity:.35"></span>대기 중</div>
+                  <div class="map-panel" id="map-panel-po" data-map-panel="po">
+                    <div class="map-grid" id="map-grid-po"></div>
+                    <p class="map-note">자동 인식이 틀렸다면 여기서 바꾸면 됩니다. 선택한 매핑은 이 브라우저에 저장되어 다음 달에도 그대로 쓰입니다.</p>
+                  </div>
+                </div>
+
+                <div class="drop" id="drop-stmt">
+                  <div class="drop-top">
+                    <h3>② 거래명세서 <span class="req">필수</span></h3>
+                  </div>
+                  <p class="hint">명세서번호 · 발주번호 · 품목코드 · 품목명 · 수량 · 청구단가</p>
+                  <div class="file-row">
+                    <label class="file-pick">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                      파일 선택
+                      <input type="file" id="file-stmt" accept=".csv,.xlsx,.tsv,.txt" aria-label="거래명세서 파일 선택" />
+                    </label>
+                    <button type="button" class="map-toggle" data-map-toggle="stmt" hidden>열 매핑</button>
+                  </div>
+                  <div id="status-stmt" class="file-status" aria-live="polite"><span class="fs-dot" aria-hidden="true" style="opacity:.35"></span>대기 중</div>
+                  <div class="map-panel" id="map-panel-stmt" data-map-panel="stmt">
+                    <div class="map-grid" id="map-grid-stmt"></div>
+                    <p class="map-note">자동 인식이 틀렸다면 여기서 바꾸면 됩니다. 선택한 매핑은 이 브라우저에 저장되어 다음 달에도 그대로 쓰입니다.</p>
+                  </div>
+                </div>
+
+                <div class="drop" id="drop-ret">
+                  <div class="drop-top">
+                    <h3>③ 반품 / 결품 내역 <span class="opt">선택</span></h3>
+                  </div>
+                  <p class="hint">반품번호 · 발주번호 · 품목코드 · 반품수량 · 반품단가 · 반영여부</p>
+                  <div class="file-row">
+                    <label class="file-pick">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                      파일 선택
+                      <input type="file" id="file-ret" accept=".csv,.xlsx,.tsv,.txt" aria-label="반품 내역 파일 선택" />
+                    </label>
+                    <button type="button" class="map-toggle" data-map-toggle="ret" hidden>열 매핑</button>
+                  </div>
+                  <div id="status-ret" class="file-status" aria-live="polite"><span class="fs-dot" aria-hidden="true" style="opacity:.35"></span>선택 사항 · 없으면 생략</div>
+                  <div class="map-panel" id="map-panel-ret" data-map-panel="ret">
+                    <div class="map-grid" id="map-grid-ret"></div>
+                    <p class="map-note">반영여부가 '반영'이면 이미 차감된 것으로 보고 제외합니다.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="toolbar">
+                <span class="tb-info" id="tb-info">샘플을 불러오면 바로 대조할 수 있습니다.</span>
+                <button type="button" class="btn btn-ghost btn-sm" data-demo-sample="food">샘플 ① 식자재 (표준 양식)</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-demo-sample="cosmetic">샘플 ② 화장품 (열 이름 다름)</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-run-reconcile" disabled>3자 대조 실행</button>
+              </div>
+
+              <div id="kpi-strip" class="kpi-strip hidden" aria-live="polite">
+                <div class="kpi-card is-ink">
+                  <span class="kpi-label">명세서 청구 총액 (VAT 별도)</span>
+                  <strong id="kpi-billed" class="kpi-value">0원</strong>
+                  <span class="kpi-sub" id="kpi-lines">0라인</span>
+                </div>
+                <div class="kpi-card is-danger">
+                  <span class="kpi-label">대조 후 조정 차액</span>
+                  <strong id="kpi-diff" class="kpi-value danger">0원</strong>
+                  <span class="kpi-sub" id="kpi-diff-sub">방어한 금액</span>
+                </div>
+                <div class="kpi-card is-accent">
+                  <span class="kpi-label">확정 대상 공급가액</span>
+                  <strong id="kpi-adjusted" class="kpi-value accent">0원</strong>
+                  <span class="kpi-sub" id="kpi-vat">VAT 포함 0원</span>
+                </div>
+                <div class="kpi-card">
+                  <span class="kpi-label">확인 필요 / 오류</span>
+                  <strong id="kpi-issues" class="kpi-value">0건</strong>
+                  <span class="kpi-sub" id="kpi-issues-sub">보류 0건</span>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>3자 대조 결과표</h2>
+                    <p>품목명이 다르거나 발주서가 없으면 임의로 확정하지 않고 '확인 보류'로 분리합니다.</p>
+                  </div>
+                  <div id="filter-pills" class="filter-pills" role="group" aria-label="결과 필터">
+                    <button class="pill active" data-filter="ALL">전체 <span class="pill-n" id="pn-all">0</span></button>
+                    <button class="pill" data-filter="ISSUE">차액·오류 <span class="pill-n" id="pn-issue">0</span></button>
+                    <button class="pill" data-filter="HOLD">확인 보류 <span class="pill-n" id="pn-hold">0</span></button>
+                    <button class="pill" data-filter="MATCH">정상 일치 <span class="pill-n" id="pn-match">0</span></button>
+                  </div>
+                </div>
+                <div class="table-wrap" id="table-wrap">
+                  <table class="result" id="result-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">상태</th>
+                        <th scope="col">발주 / 명세서</th>
+                        <th scope="col">품목</th>
+                        <th scope="col" class="num">발주 기준 (실입고)</th>
+                        <th scope="col" class="num">명세서 청구</th>
+                        <th scope="col" class="num">차액</th>
+                        <th scope="col">검증 메모 / 조치</th>
+                      </tr>
+                    </thead>
+                    <tbody id="result-tbody">
+                      <tr>
+                        <td colspan="7" class="empty-cell">
+                          <strong>아직 대조한 파일이 없습니다</strong>
+                          위의 샘플 버튼을 누르거나 CSV·엑셀 파일을 올린 뒤 [3자 대조 실행]을 눌러 주세요.
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <!-- Tab 2 -->
+            <section id="tab-portal" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-portal">
+              <div class="portal-head">
+                <div style="min-width:0">
+                  <span class="badge-partner">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                    거래처 확인용 공유 화면
+                  </span>
+                  <h2 id="portal-title">2026년 12월 월말 정산 확인서</h2>
+                  <p class="sub" id="portal-sub">거래처 담당자는 로그인 없이 차액·반품 조정 내역을 확인하고 확정 또는 이의를 남길 수 있습니다.</p>
+                </div>
+                <div id="portal-status-badge" class="status-pill pending">확인 대기</div>
+              </div>
+
+              <div class="share-panel" id="share-panel">
+                <h3>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg>
+                  거래처에 보낼 확정 링크
+                </h3>
+                <p class="hint">
+                  아래 링크에는 이 거래처의 정산 내역이 담겨 있습니다. 새 탭이나 다른 사람의 브라우저에서 열어도 같은 화면이 뜹니다.
+                  링크를 받은 사람은 로그인 없이 확인·확정할 수 있습니다.
+                </p>
+                <div class="link-row">
+                  <input type="text" id="share-url" readonly aria-label="확정 링크" value="대조를 실행하면 링크가 만들어집니다" />
+                  <button type="button" class="btn btn-dark btn-sm" id="btn-copy-link">링크 복사</button>
+                  <a href="#" class="btn btn-quiet btn-sm" id="btn-open-link" target="_blank" rel="noopener">새 탭에서 열기</a>
+                </div>
+                <p class="share-note" id="share-note" aria-live="polite"></p>
+                <div class="share-actions">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-kakao">카톡·메일용 요약 문구 복사</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-print">확인서 인쇄 / PDF</button>
+                </div>
+              </div>
+
+              <div class="summary-grid">
+                <div class="summary-box">
+                  <span>명세서 합계 (VAT 별도)</span>
+                  <strong id="p-billed">0원</strong>
+                  <small id="p-lines">0라인</small>
+                </div>
+                <div class="summary-box">
+                  <span>중복·단가·반품 조정 합계</span>
+                  <strong id="p-diff" class="danger">0원</strong>
+                  <small>조정 사유는 아래에 항목별로 표시됩니다</small>
+                </div>
+                <div class="summary-box highlight">
+                  <span>조정 후 공급가액</span>
+                  <strong id="p-final">0원</strong>
+                  <small id="p-vat">VAT 포함 0원</small>
+                </div>
+              </div>
+
+              <div class="portal-issues">
+                <div class="portal-issues-head" id="portal-issues-head">조정·확인 항목</div>
+                <div id="portal-issues-list">
+                  <p class="empty-cell">1번 탭에서 3자 대조를 실행하면 항목이 표시됩니다.</p>
+                </div>
+              </div>
+
+              <div id="receipt-box" class="receipt-box" hidden>
+                <h3>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                  <span id="receipt-title">확정이 기록되었습니다</span>
+                </h3>
+                <p id="receipt-desc">아래 확인코드를 보내 주시면 발행 담당자가 정산 기록에 남깁니다.</p>
+                <div class="receipt-code" id="receipt-code">DL-0000-0000</div>
+                <div class="share-actions" style="margin-top:0">
+                  <button type="button" class="btn btn-dark btn-sm" id="btn-copy-receipt">회신 문구 복사</button>
+                </div>
+              </div>
+
+              <div class="portal-form" id="portal-form">
+                <div>
+                  <label for="partner-name">확인자 성명 / 직책</label>
+                  <input type="text" id="partner-name" placeholder="예: 한빛식자재 경리팀 김OO" autocomplete="name" />
+                </div>
+                <div>
+                  <label for="dispute-comment">이의 사유 (이의 제기 시)</label>
+                  <input type="text" id="dispute-comment" placeholder="예: 12/07 출고분 2포는 정상 입고되었습니다" />
+                </div>
+              </div>
+
+              <div class="portal-buttons" id="portal-buttons">
+                <button type="button" class="btn btn-danger-quiet" id="btn-partner-dispute" disabled>차액 이의 제기</button>
+                <button type="button" class="btn btn-primary" id="btn-partner-approve" disabled>이달 정산 확정</button>
+              </div>
+
+              <div class="share-panel" id="receipt-entry" style="margin-top:18px;margin-bottom:0">
+                <h3>발행 담당자용 · 거래처 회신 코드 기록</h3>
+                <p class="hint">거래처에서 받은 확인코드를 넣으면 처리·확인 기록에 남습니다. (링크는 서버 없이 동작하므로 회신 코드가 확인 증빙입니다.)</p>
+                <div class="link-row">
+                  <input type="text" id="receipt-input" placeholder="예: DL-7K2M-4QXF" aria-label="거래처 회신 확인코드" />
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-record-receipt">기록에 추가</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- Tab 3 -->
+            <section id="tab-audit" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-audit">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h2>처리·확인 기록</h2>
+                    <p>파일 로드, 대조 실행, 별칭 승인, 거래처 확정·이의, 확인코드 기록이 시간순으로 남습니다.</p>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-export-csv" disabled>확정 정산 요약 CSV</button>
+                </div>
+                <ul id="audit-log-list" class="audit-list">
+                  <li class="audit-empty">아직 실행된 기록이 없습니다. 샘플을 불러와 대조를 실행해 보세요.</li>
+                </ul>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ROI ================= -->
+      <section class="section" id="roi">
+        <div class="container">
+          <div class="section-head">
+            <span class="kicker">비용 회수</span>
+            <h2>수정 한 건 값이면, 1년치 요금이 남습니다</h2>
+            <p>숫자를 움직여 보세요. 대조에 쓰는 시간과 정정 비용만으로 계산해도 요금은 회수됩니다.</p>
+          </div>
+
+          <div class="roi-grid">
+            <div class="roi-inputs">
+              <div class="field">
+                <div class="field-head">
+                  <label for="roi-hours">월말 대조에 쓰는 시간</label>
+                  <output id="roi-hours-out">14시간</output>
+                </div>
+                <input type="range" id="roi-hours" min="2" max="60" value="14" step="1" />
+                <p class="field-note">발주서·명세서·반품을 눈으로 맞추고, 거래처에 확인받는 시간까지 포함</p>
+              </div>
+              <div class="field">
+                <div class="field-head">
+                  <label for="roi-wage">담당자 인건비 (시간당)</label>
+                  <output id="roi-wage-out">18,000원</output>
+                </div>
+                <input type="range" id="roi-wage" min="10000" max="40000" value="18000" step="1000" />
+                <p class="field-note">4대보험·퇴직급여를 포함한 회사 부담 기준으로 넣으시면 더 정확합니다</p>
+              </div>
+              <div class="field">
+                <div class="field-head">
+                  <label for="roi-fix">1년간 정정·재작업 건수</label>
+                  <output id="roi-fix-out">6건</output>
+                </div>
+                <input type="range" id="roi-fix" min="0" max="40" value="6" step="1" />
+                <p class="field-note">수정세금계산서 발행, 거래처와 정산금 재조정, 회수 처리</p>
+              </div>
+              <div class="field">
+                <div class="field-head">
+                  <label for="roi-cost">정정 1건당 드는 비용</label>
+                  <output id="roi-cost-out">120,000원</output>
+                </div>
+                <input type="range" id="roi-cost" min="20000" max="500000" value="120000" step="10000" />
+                <p class="field-note">재작업 시간 + 확인 전화·메일 + 거래처 신뢰 손실을 보수적으로 환산</p>
+              </div>
+            </div>
+
+            <div class="roi-result" aria-live="polite">
+              <span class="rr-label">연간 회수 금액 (보수적 추정)</span>
+              <div class="roi-big" id="roi-total">0원</div>
+              <span class="roi-mult" id="roi-mult">요금의 0배</span>
+              <div class="roi-breakdown">
+                <div class="roi-line"><span>대조 시간 절감 (70% 가정)</span><b id="roi-save-time">0원</b></div>
+                <div class="roi-line"><span>정정·재작업 감소 (60% 가정)</span><b id="roi-save-fix">0원</b></div>
+                <div class="roi-line"><span>연간 요금 (스탠다드 79,000원 × 12)</span><b id="roi-fee">948,000원</b></div>
+                <div class="roi-line"><span>순 회수</span><b id="roi-net">0원</b></div>
+              </div>
+              <p class="roi-foot">
+                절감률은 도입 전후 차이를 보수적으로 잡은 가정치입니다. 실제 결과는 거래처 수·양식·품목 수에 따라 다릅니다.
+                세금계산서 발행·세무 판단은 대조링크가 대신하지 않습니다.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PRICING ================= -->
+      <section class="section tint" id="pricing">
+        <div class="container">
+          <div class="section-head center">
+            <span class="kicker">요금</span>
+            <h2>4주 파일럿으로 시작하고, 맞으면 늘리세요</h2>
+            <p>파일럿 비용은 스탠다드로 전환하면 첫 달 요금에서 그대로 차감됩니다. 약정 기간은 없습니다.</p>
+          </div>
+
+          <div class="price-grid">
+            <div class="price-card">
+              <span class="price-name">파일럿</span>
+              <p class="price-desc">이번 달 정산 하나로 먼저 확인하고 싶을 때</p>
+              <div class="price-amount">49,000<small>원</small></div>
+              <p class="price-vat">4주 · VAT 별도</p>
+              <ul class="price-features">
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>거래처 10곳 · 월 500라인</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>3자 대조 + 거래처 확정 링크</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>양식 매핑 1회 세팅 대행</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>완료 기준 미달 시 100% 환불</li>
+                <li class="off"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>여러 담당자 계정</li>
+              </ul>
+              <a href="#demo" class="btn btn-ghost btn-block" data-goto-demo>데모 먼저 보기</a>
+            </div>
+
+            <div class="price-card featured">
+              <span class="price-flag">대부분 여기서 시작</span>
+              <span class="price-name">스탠다드</span>
+              <p class="price-desc">매달 반복되는 마감을 담당자 1명이 감당하는 규모</p>
+              <div class="price-amount">79,000<small>원</small></div>
+              <p class="price-vat">월 · VAT 별도 · 약정 없음</p>
+              <ul class="price-features">
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>거래처 30곳 · 월 2,000라인</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>열 매핑 저장 · 다음 달 자동 적용</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>거래처별 확정 링크·확인코드 관리</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>확정 정산 요약 CSV · 확인서 PDF</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>영업일 24시간 내 이메일 지원</li>
+              </ul>
+              <a href="#demo" class="btn btn-primary btn-block" data-goto-demo>샘플로 먼저 확인</a>
+            </div>
+
+            <div class="price-card">
+              <span class="price-name">프로</span>
+              <p class="price-desc">거래처가 많고 담당자가 여러 명인 도매·유통사</p>
+              <div class="price-amount">290,000<small>원</small></div>
+              <p class="price-vat">월 · VAT 별도 · 약정 없음</p>
+              <ul class="price-features">
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>거래처 150곳 · 월 10,000라인</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>담당자 계정 3개 · 권한 분리</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>이카운트·더존 내보내기 양식 사전 세팅</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>월 1회 정산 리뷰(서면)</li>
+                <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>거래처 150곳까지 확정 링크 발급</li>
+              </ul>
+              <a href="#faq" class="btn btn-ghost btn-block">도입 문의</a>
+            </div>
+          </div>
+          <p class="price-note">
+            모든 요금은 VAT 별도입니다. 파일럿은 4주 안에 대조 1회와 거래처 확정 1건이 완료되지 않으면 전액 환불합니다.
+          </p>
+        </div>
+      </section>
+
+      <!-- ================= TRUST ================= -->
+      <section class="section dark" id="security">
+        <div class="container">
+          <div class="section-head">
+            <span class="kicker">신뢰와 보안</span>
+            <h2>거래처 단가와 수량은, 대조하는 그 브라우저에만 있습니다</h2>
+            <p>
+              시제품 단계의 대조는 서버로 파일을 보내지 않습니다. 브라우저 메모리에서 파일을 열고, 계산이 끝나면
+              남지 않습니다. 어떤 원칙으로 움직이는지 먼저 밝힙니다.
+            </p>
+          </div>
+
+          <div class="trust-grid">
+            <div class="trust-card">
+              <span class="tc-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+              </span>
+              <h3>파일 전송 0건</h3>
+              <p>업로드가 아니라 브라우저에서 직접 엽니다. 네트워크 탭에서 확인할 수 있습니다.</p>
+            </div>
+            <div class="trust-card">
+              <span class="tc-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 8h14M7 16h10"/></svg>
+              </span>
+              <h3>산술은 규칙으로</h3>
+              <p>단가·수량·중복·반품 차감은 결정론적 계산입니다. 확률적 추정으로 금액을 만들지 않습니다.</p>
+            </div>
+            <div class="trust-card">
+              <span class="tc-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.5 18a2 2 0 0 0 1.7 3h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+              </span>
+              <h3>불확실하면 보류</h3>
+              <p>품목명이 다르거나 발주서가 없으면 확정하지 않습니다. 사람이 승인해야 넘어갑니다.</p>
+            </div>
+            <div class="trust-card">
+              <span class="tc-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 6-6"/><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>
+              </span>
+              <h3>남는 것은 기록뿐</h3>
+              <p>누가 언제 어떤 차액을 승인했는지 확인코드와 시각으로 남깁니다. 나머지는 남기지 않습니다.</p>
+            </div>
+          </div>
+
+          <div class="trust-note">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+            <span>
+              대조링크는 세금계산서 발행·세무 판단을 대신하지 않습니다. 대조 결과와 거래처 확인 기록을 근거로
+              담당자가 최종 판단합니다. 유료 백엔드로 전환할 때는 고객사별 격리 저장, 해지 후 30일 내 파기,
+              타 고객사 학습·재사용 금지를 계약에 명시합니다.
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= FAQ ================= -->
+      <section class="section" id="faq">
+        <div class="container">
+          <div class="section-head">
+            <span class="kicker">자주 받는 질문</span>
+            <h2>도입 전에 확인하시는 것들</h2>
+          </div>
+
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>우리 회사 엑셀(.xlsx) 파일을 그대로 올릴 수 있나요?</summary>
+              <div class="faq-body">
+                <p>네. CSV로 변환하지 않아도 됩니다. 브라우저에서 .xlsx 파일을 직접 열어 첫 시트를 읽습니다. 파일은 서버로 전송되지 않습니다.</p>
+                <p>.xls(구형 바이너리 형식)는 지원하지 않습니다. 엑셀에서 <code>다른 이름으로 저장 → .xlsx</code>로 한 번 저장해 주시면 됩니다.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>이카운트·더존에서 내보낸 양식도 되나요?</summary>
+              <div class="faq-body">
+                <p>열 이름이 조금 달라도 자동으로 인식합니다. 발주번호·품목코드·수량·단가 같은 열을 못 찾으면 화면에서 직접 지정할 수 있고, 그 선택은 이 브라우저에 저장되어 다음 달에 그대로 적용됩니다.</p>
+                <p>사내에서만 쓰는 자체 양식도 같은 방식으로 한 번만 맞춰 두면 됩니다.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>거래처가 회원가입이나 로그인을 해야 하나요?</summary>
+              <div class="faq-body">
+                <p>아닙니다. 링크를 열면 해당 거래처의 정산 내역과 확정 버튼이 바로 뜹니다. 링크 안에 그 거래처의 정산 내역이 담겨 있어서, 다른 컴퓨터나 휴대폰에서 열어도 같은 화면이 나옵니다.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>링크를 다른 거래처에 보내면 우리 회사 정산이 다 보이나요?</summary>
+              <div class="faq-body">
+                <p>링크에는 그 거래처의 정산 내역만 담깁니다. 다른 거래처의 단가나 물량은 포함되지 않습니다.</p>
+                <p>다만 링크를 가진 사람은 그 정산서를 볼 수 있으므로, 공유 범위는 담당자가 판단해 주세요. 필요하시면 링크 만료 기간을 두는 방식으로 함께 설계해 드립니다.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>AI가 품목명을 마음대로 같은 품목으로 묶지 않나요?</summary>
+              <div class="faq-body">
+                <p>묶지 않습니다. 품목코드와 금액이 맞아도 품목명이 다르면 '확인 보류'로 분리하고, 담당자가 '동일 품목' 버튼을 눌러야 정상 처리됩니다. AI는 후보를 제안하는 역할까지만 합니다.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>세금계산서 발행까지 자동으로 해 주나요?</summary>
+              <div class="faq-body">
+                <p>아닙니다. 대조링크는 발행 전에 숫자를 맞추고 거래처 확인을 남기는 도구입니다. 세금계산서 발행과 세무 판단은 기존에 쓰시는 프로그램(홈택스·이카운트·더존 등)에서 그대로 하시면 됩니다.</p>
+                <p>대신 확정된 공급가액을 정산 요약 CSV로 내려받아 발행 화면에 그대로 옮겨 쓰실 수 있습니다.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>지금 쓰는 시제품과 유료 버전은 무엇이 다른가요?</summary>
+              <div class="faq-body">
+                <p>지금 화면은 실제로 동작하는 시제품입니다. 유료 전환 시에는 거래처별 이력 보관, 담당자 계정과 권한, 매월 자동 양식 적용, 확인서 보관함이 서버에 남는 형태로 제공됩니다.</p>
+                <p>파일럿은 그 전에 이번 달 정산 하나로 결과를 확인하시는 단계입니다.</p>
+              </div>
+            </details>
+            <details class="faq-item">
+              <summary>환불과 해지는 어떻게 되나요?</summary>
+              <div class="faq-body">
+                <p>파일럿은 4주 안에 대조 1회와 거래처 확정 1건이 완료되지 않으면 전액 환불합니다. 월 요금제는 약정이 없어 다음 결제일 전에 중단하시면 됩니다.</p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= FINAL CTA ================= -->
+      <section class="final-cta">
+        <div class="container">
+          <h2>이번 달 마감 전에, 한 번만 맞춰 보세요</h2>
+          <p>
+            샘플로 30초면 결과를 볼 수 있습니다. 실제 파일로 확인하고 싶으시면 이번 달 명세서 3종을 올려 보시면 됩니다.
+            파일은 어디로도 전송되지 않습니다.
+          </p>
+          <div class="hero-cta">
+            <a href="#demo" class="btn btn-primary" data-demo-sample="food">샘플로 대조해 보기</a>
+            <a href="#pricing" class="btn btn-ghost">요금 다시 보기</a>
+          </div>
+        </div>
+      </section>
   </main>
 
-  <footer class="footer">
+  <footer class="site-footer">
     <div class="container">
-      <span>대조링크 (DaejoLink) 최소 검증 시제품 · 브라우저 로컬 처리(서버 전송 0건) · 세무/회계 자문 비대행</span>
+      <div class="footer-grid">
+        <div>
+          <a class="logo" href="#top">
+            <span class="logo-mark" aria-hidden="true">대</span>
+            <span class="logo-text">대조링크</span>
+            <span class="logo-en">DaejoLink</span>
+          </a>
+          <p class="footer-desc">
+            도매·유통·제조 납품사의 월말 정산 대조와 거래처 확인을 위해 만든 도구입니다.
+            발주서·거래명세서·반품 내역을 맞추는 시간을 줄이고, 확인 이력을 남깁니다.
+          </p>
+        </div>
+        <div class="footer-col">
+          <p class="footer-col-title">제품</p>
+          <ul>
+            <li><a href="#why">왜 대조링크</a></li>
+            <li><a href="#how">작동 방식</a></li>
+            <li><a href="#demo">직접 해보기</a></li>
+            <li><a href="#pricing">요금</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <p class="footer-col-title">확인</p>
+          <ul>
+            <li><a href="#security">보안·데이터 처리</a></li>
+            <li><a href="#faq">자주 받는 질문</a></li>
+            <li><a href="#roi">비용 회수 계산</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-legal">
+        <p>
+          대조링크는 세금계산서 발행과 세무·회계 자문을 대신하지 않습니다. 대조 결과와 거래처 확인 기록은
+          담당자의 최종 판단을 돕는 자료입니다. 시제품 단계에서 업로드한 파일은 브라우저에서만 처리되며 서버로 전송되지 않습니다.
+        </p>
+        <p>© 2026 DaejoLink</p>
+      </div>
     </div>
   </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="app.js"></script>
 </body>
