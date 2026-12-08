@@ -1086,6 +1086,11 @@ table.result .diff-zero { color: var(--muted-2); }
 .summary-box.highlight { background: var(--accent-soft); border-color: #b7e4da; }
 .summary-box.highlight strong { color: #08574e; }
 
+.portal-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin: -4px 0 12px;
+}
 .portal-issues {
   border: 1px solid var(--line);
   border-radius: 12px;

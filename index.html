@@ -6,6 +6,7 @@
   <title>대조링크 (DaejoLink) | 발주서·거래명세서·반품 3자 대조와 거래처 확정 링크</title>
   <meta name="description" content="도매·유통·제조 납품사의 월말 정산 대조를 1분 안에. 엑셀(.xlsx)·CSV를 그대로 올려 단가·수량·중복·반품 차액을 가려내고, 거래처는 로그인 없이 링크에서 확정합니다. 파일은 브라우저 안에서만 처리됩니다." />
   <meta name="theme-color" content="#0b1523" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232447d8'/%3E%3Ctext x='16' y='23' font-family='sans-serif' font-size='18' font-weight='700' fill='white' text-anchor='middle'%3E%EB%8C%80%3C/text%3E%3C/svg%3E" />
   <meta property="og:title" content="대조링크 — 발주서·명세서·반품 3자 대조 및 거래처 확정 링크" />
   <meta property="og:description" content="매월 10일 세금계산서 마감 전, 세 파일을 1분 안에 맞춥니다. 엑셀 그대로 업로드, 거래처는 로그인 없이 확정." />
   <meta property="og:type" content="website" />
@@ -522,7 +523,6 @@
                 <p class="share-note" id="share-note" aria-live="polite"></p>
                 <div class="share-actions">
                   <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-kakao">카톡·메일용 요약 문구 복사</button>
-                  <button type="button" class="btn btn-ghost btn-sm" id="btn-print">확인서 인쇄 / PDF</button>
                 </div>
               </div>
 
@@ -542,6 +542,10 @@
                   <strong id="p-final">0원</strong>
                   <small id="p-vat">VAT 포함 0원</small>
                 </div>
+              </div>
+
+              <div class="portal-tools">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-print">확인서 인쇄 / PDF 저장</button>
               </div>
 
               <div class="portal-issues">
